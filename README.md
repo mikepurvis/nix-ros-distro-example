@@ -101,42 +101,40 @@ fixups may need overrides of their own.
 
 ## What the branch changes
 
-- `distro-overlay.nix` takes `{ distro, version, name ? distro, generated ?
-  bundled, overridesFrom ? distro, upstreamOverrides ? true, overrides ? [ ],
-  qtVersion ? by overridesFrom }`. `name` is only the attribute and splice
-  key, and `distro` sets `ROS_DISTRO`. `overridesFrom` names the bundled
-  distro whose `overrides.nix` and Qt version apply, so mango, a renamed
-  rolling snapshot, still gets rolling's fixups.
-  `generated` takes an overlay, a file, a directory of `<pkg>/default.nix`
-  (so superflore's `--only` output needs no `generated.nix`), or a list.
-- Against a set that isn't the bundled one, bundled fixups are filtered to
+- `rosPackages.lib.mkRosDistro { distro, base ? null, packages, overridesFrom }`
+  builds a distro scope, and the bundled distros use it. `distro` is the
+  attribute under `rosPackages`, which is where cross-compilation splicing
+  looks, and `ROS_DISTRO` unless `base` is given.
+- `base` layers a distro on another: base's packages come first, and its
+  `ROS_DISTRO` and fixups carry over. banana is layered on jazzy; a layered
+  distro can itself be a base.
+- `packages` takes an overlay, a file, a directory of `<pkg>/default.nix`
+  (so ros2nix output, or superflore's `--only` output, needs no
+  `generated.nix`), or a list.
+- `overridesFrom` names the bundled distro whose fixups apply, so mango, a
+  renamed rolling snapshot, still gets rolling's. `null` applies none.
+  Against a set that isn't the bundled one, the fixups are filtered to
   packages that exist, plus additions no bundled distro defines (aliases and
   packages taken from nixpkgs). This uses only attribute names, so it
   doesn't force any package.
-- `rosPackages.mkRosDistro args` returns the scope; the bundled distros use it.
-  `mkRosDistroOverlay` is kept for compatibility.
-- `lib/distro-overlays.nix` (flake output `lib`) has pkgs-free nixpkgs
-  overlays: `rosDistroOverlay`, `extendRosDistro`, and `bundledGenerated` and
-  `generatedOverlay` helpers. It is a plain file, so non-flake users import it
-  directly.
+- The flake's `lib.rosDistroOverlay` is a nixpkgs overlay that calls
+  `mkRosDistro` and publishes the result. `mkRosDistroOverlay` is kept for
+  compatibility.
 - All bundled distros evaluate to the same drvPaths as before (checked on
-  jazzy, humble, kilted, lyrical and rolling, including `desktop`).
-
+  jazzy, humble, kilted, lyrical and rolling, including `desktop`), and
+  evaluation time is unchanged.
 
 ## Design notes and open questions
 
-- The `distro-overlay.nix` argument split and `mkRosDistro` are additive and
-  change no hashes for the bundled distros. They also make the existing
-  `mkRosDistroOverlay` easier to call: it takes the arguments alone, rather
-  than the arguments followed by `self super`.
-- `lib/distro-overlays.nix` is a plain file that doesn't need `pkgs`, so it
-  works without flakes. The flake's `lib` output re-exports it.
 - Pruning fixups for packages a set doesn't have is the least obvious part.
-  The alternative is `upstreamOverrides = false` and leaving the fixups to
-  the consumer, which is simpler but means repeating vendor hashes and
-  similar fixes. The bundled jazzy carries one such fixup of its own,
-  `gazebo-ros`, which only exists in ROS 1. That is the class of problem in
-  #812.
+  The alternative is `overridesFrom = null` and leaving the fixups to the
+  consumer, which is simpler but means repeating vendor hashes and similar
+  fixes. The bundled jazzy carries one such fixup of its own, `gazebo-ros`,
+  which only exists in ROS 1. That is the class of problem in #812.
+- A fixup can still reach into a package the set doesn't have, which pruning
+  can't see: rolling's `tinyxml-2` checked its version against
+  `behaviortree-cpp`'s sources. #963 removes that check; until it lands,
+  `overlay.nix` here clears it for mango with `overrideScope`.
 - `vendored-source.json` lives beside the generated expression, which suits
   an external repo, but `updateAmentVendor` writes it back to
   `dirOf meta.position`, a read-only store path when the expression comes
@@ -148,7 +146,7 @@ fixups may need overrides of their own.
   longer exists. Here each update app gets an index of only the distro it
   needs.
 - superflore needs no changes: it already writes to any git repo and reads
-  any rosdistro index, and `generated` accepts the directory that `--only`
+  any rosdistro index, and `packages` accepts the directory that `--only`
   leaves behind. `update-overlay` is only reachable through the flake. A
   non-flake entry point, with `rosdistro` defaulting to the commit in
   `flake.lock`, could follow if anyone needs one.

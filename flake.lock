@@ -25,11 +25,11 @@
         "rosdistro": "rosdistro"
       },
       "locked": {
-        "lastModified": 1792176905,
-        "narHash": "sha256-lD55k4N8fnD9YIfwsX7UvOk/K6qg8HRSWKqko6DfBeI=",
+        "lastModified": 1794773008,
+        "narHash": "sha256-eTKJdM/tZtxbethYrgnmLJjYhtAxt1LeL3hprwfTL1A=",
         "owner": "mikepurvis",
         "repo": "nix-ros-overlay",
-        "rev": "364890ef1580fe9e83f4fa999ca24717e52a84c3",
+        "rev": "376de87ccaac1b905311810d38de7e62da5c2c61",
         "type": "github"
       },
       "original": {
